@@ -1,0 +1,4 @@
+# Gradle / Android build artifacts
+.gradle/
+build/
+local.properties
