@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>subako-vrar — blank world</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0e1a; color: #cfd8ff;
+      font-family: system-ui, sans-serif; overflow: hidden; }
+    #overlay { position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px; text-align: center;
+      background: rgba(11, 14, 26, 0.85); z-index: 10; }
+    #overlay.hidden { display: none; }
+    h1 { font-size: 28px; margin: 0; letter-spacing: 2px; font-weight: 600; }
+    #status { margin: 0; color: #8fa0d0; font-size: 14px; }
+    #enter-vr { padding: 12px 28px; font-size: 16px; border: 1px solid #3a4a6b;
+      border-radius: 8px; background: #1a2340; color: #e6ecff; cursor: pointer; }
+    #enter-vr:hover { background: #24315a; }
+    .hint { font-size: 12px; color: #5c6a94; margin: 0; max-width: 320px; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="overlay">
+    <h1>subako-vrar</h1>
+    <p id="status">blank world — ready</p>
+    <button id="enter-vr">Enter VR</button>
+    <p class="hint">On the PICO 4 Ultra: open this page in the PICO Browser, then tap Enter VR.
+      Left stick moves, right stick snap-turns.</p>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
