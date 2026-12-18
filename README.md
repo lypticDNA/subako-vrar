@@ -91,10 +91,27 @@ gh release create v0.2.0 web-bundle.zip --repo lypticDNA/subako-vrar
 2. Add an entry to `registry/manifest.json` → `apps[]`.
 3. Bump `version`, rebuild the bundle, publish a Release, update `bundleUrl`.
 
+## Phase 4 — in-world development (Dev Studio)
+
+`micro-apps/dev-studio/` is itself a micro-app that turns the world into a development
+environment:
+
+- In VR: a console panel + QWERTY keyboard rendered in-world. Point a controller at a key
+  and pull the trigger to "press" it. `RUN` evaluates the code with
+  `{ THREE, scene, group, onFrame }` in scope and **hot-reloads** the live scene —
+  the previous output is torn down and re-run, so you iterate while standing in the world.
+- In 2D (browser/desktop): a synced textarea editor panel appears top-right; typing there
+  updates the in-VR console, and its Run button hot-reloads too.
+- Errors are caught and shown in red in the in-world console.
+
+The world shell passes `controllers` to `mount(api)` so micro-apps can do their own
+raycast interaction.
+
 ## Roadmap
 
 1. Blank world (`world/`) — step into an empty space.
 2. Auto-updating shell — hybrid APK + `registry/manifest.json` driving updates.
-3. Micro-app SDK + in-world launcher (above).
-4. In-world development — editor + REPL micro-app with hot-reload, so you can build
-   inside the world itself.
+3. Micro-app SDK + in-world launcher.
+4. In-world development — Dev Studio micro-app (above).
+5. Next: persist dev-studio sketches as new micro-apps (save to registry), multiplayer
+   presence, and a native OpenXR performance tier.
