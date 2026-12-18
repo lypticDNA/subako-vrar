@@ -1,7 +1,15 @@
 {
-  "version": "0.1.0",
-  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.1.0/web-bundle.zip",
+  "version": "0.2.0",
+  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.2.0/web-bundle.zip",
   "apkVersionCode": 1,
   "apkUrl": "",
-  "apps": []
+  "apps": [
+    {
+      "id": "hello-world",
+      "name": "Hello World",
+      "version": "0.1.0",
+      "description": "First in-world micro-app: a spinning torus knot.",
+      "entry": "micro-apps/hello-world/index.js"
+    }
+  ]
 }

@@ -20,7 +20,7 @@ android {
 
     sourceSets {
         main {
-            assets.srcDirs += '../../world'
+            assets.srcDirs += '../../world', '../../sdk', '../../micro-apps', '../../registry'
         }
     }
 

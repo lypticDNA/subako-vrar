@@ -68,10 +68,33 @@ gh release create v0.2.0 web-bundle.zip --repo lypticDNA/subako-vrar
 # then edit registry/manifest.json: bump version, set bundleUrl (and apk fields if the APK changed)
 ```
 
+## Phase 3 — micro-app SDK + in-world launcher
+
+- `registry/manifest.json` → `apps[]` is the micro-store index. Each entry:
+  `{ id, name, version, description, entry }` where `entry` is an ES module URL
+  (relative entries resolve against the manifest location).
+- `sdk/subako.js` — micro-app contract: the module's default export is
+  `defineApp({ mount(api) })`. The shell calls `mount({ THREE, scene, group, onFrame })`;
+  whatever the app adds to `group` appears in the world, and `onFrame(cb)` registers
+  per-frame callbacks.
+- `micro-apps/hello-world/` — sample micro-app (spinning torus knot).
+- `world/main.js` — fetches the manifest (local `manifest.json` first, GitHub raw as
+  fallback), renders an in-world MICRO-APPS panel in front of spawn, and launches apps
+  via controller trigger raycast; the 2D overlay also lists apps as buttons.
+- The APK bundles `world/`, `sdk/`, `micro-apps/` and `registry/manifest.json`
+  (see `assets.srcDirs` in `shell-android/app/build.gradle`), and
+  `tools/package-bundle.sh` packs the same layout into the update zip.
+
+### Add a micro-app
+
+1. Create `micro-apps/<id>/index.js` using `sdk/subako.js`.
+2. Add an entry to `registry/manifest.json` → `apps[]`.
+3. Bump `version`, rebuild the bundle, publish a Release, update `bundleUrl`.
+
 ## Roadmap
 
 1. Blank world (`world/`) — step into an empty space.
-2. Auto-updating shell — hybrid APK (above) + `registry/manifest.json` driving updates.
-3. Micro-app SDK — manifest schema + API for web-based micro-apps to join the world.
+2. Auto-updating shell — hybrid APK + `registry/manifest.json` driving updates.
+3. Micro-app SDK + in-world launcher (above).
 4. In-world development — editor + REPL micro-app with hot-reload, so you can build
    inside the world itself.
