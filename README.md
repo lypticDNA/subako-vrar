@@ -34,10 +34,44 @@ Enable Pages (repo **Settings > Pages > Source: Deploy from a branch**, branch `
 folder `/root`), then open `https://lypticdna.github.io/subako-vrar/world/` in the
 PICO Browser.
 
+## Phase 2 — sideloadable hybrid APK shell
+
+`shell-android/` is a sideloadable Android app (PICO OS is Android-based) that removes
+the web-server step entirely:
+
+1. On launch it unpacks the bundled `world/` (compiled into the APK assets) into private
+   storage and serves it on `http://127.0.0.1:8081/` with a built-in web server.
+   `127.0.0.1` is a secure context, so WebXR works in the PICO Browser.
+2. It auto-launches the PICO Browser straight into the world — tap the app icon, that's it.
+3. In the background it fetches `registry/manifest.json` from this repo's `main` branch.
+   If `version` is newer, it downloads `bundleUrl` (a zip of `world/` attached to a GitHub
+   Release — build it with `tools/package-bundle.sh`), swaps it in atomically, and the next
+   launch uses the new world. If `apkVersionCode` exceeds the installed APK, it downloads
+   `apkUrl` and prompts an in-place APK update via the system installer.
+
+### Build and sideload
+
+```bash
+# in Android Studio: open shell-android/ (wrapper is generated on first sync)
+# or from a terminal with the Android SDK installed:
+cd shell-android && ./gradlew assembleDebug   # after generating the wrapper
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Enable "install unknown apps" for the installer if prompted on PICO OS.
+
+### Publish an update
+
+```bash
+tools/package-bundle.sh                       # produces web-bundle.zip
+gh release create v0.2.0 web-bundle.zip --repo lypticDNA/subako-vrar
+# then edit registry/manifest.json: bump version, set bundleUrl (and apk fields if the APK changed)
+```
+
 ## Roadmap
 
-1. Blank world (this directory) — step into an empty space.
-2. Auto-updating shell — fetches `registry/manifest.json`, lists micro-apps in-world.
+1. Blank world (`world/`) — step into an empty space.
+2. Auto-updating shell — hybrid APK (above) + `registry/manifest.json` driving updates.
 3. Micro-app SDK — manifest schema + API for web-based micro-apps to join the world.
 4. In-world development — editor + REPL micro-app with hot-reload, so you can build
    inside the world itself.
