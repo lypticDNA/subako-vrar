@@ -174,6 +174,7 @@ async function launchApp(app) {
       THREE,
       scene,
       group,
+      controllers,
       onFrame(cb) { callbacks.push(cb); }
     };
     appDef.mount(api);

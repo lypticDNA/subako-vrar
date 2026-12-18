@@ -1,6 +1,6 @@
 {
-  "version": "0.2.0",
-  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.2.0/web-bundle.zip",
+  "version": "0.3.0",
+  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.3.0/web-bundle.zip",
   "apkVersionCode": 1,
   "apkUrl": "",
   "apps": [
@@ -10,6 +10,13 @@
       "version": "0.1.0",
       "description": "First in-world micro-app: a spinning torus knot.",
       "entry": "micro-apps/hello-world/index.js"
+    },
+    {
+      "id": "dev-studio",
+      "name": "Dev Studio",
+      "version": "0.1.0",
+      "description": "In-world JS editor + REPL with hot-reload. Develop inside the world.",
+      "entry": "micro-apps/dev-studio/index.js"
     }
   ]
 }
