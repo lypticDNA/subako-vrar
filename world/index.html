@@ -16,6 +16,10 @@
     #enter-vr { padding: 12px 28px; font-size: 16px; border: 1px solid #3a4a6b;
       border-radius: 8px; background: #1a2340; color: #e6ecff; cursor: pointer; }
     #enter-vr:hover { background: #24315a; }
+    .app-btn { padding: 8px 16px; font-size: 14px; border: 1px solid #3a4a6b;
+      border-radius: 6px; background: #141c34; color: #cfd8ff; cursor: pointer; }
+    .app-btn:hover { background: #1e2a4e; }
+    #app-list { display: flex; flex-direction: column; gap: 6px; }
     .hint { font-size: 12px; color: #5c6a94; margin: 0; max-width: 320px; }
     canvas { display: block; }
   </style>
@@ -25,8 +29,10 @@
     <h1>subako-vrar</h1>
     <p id="status">blank world — ready</p>
     <button id="enter-vr">Enter VR</button>
+    <div id="app-list"></div>
     <p class="hint">On the PICO 4 Ultra: open this page in the PICO Browser, then tap Enter VR.
-      Left stick moves, right stick snap-turns.</p>
+      Left stick moves, right stick snap-turns. Point at a micro-app panel and pull the
+      trigger to launch it.</p>
   </div>
   <script type="module" src="./main.js"></script>
 </body>
