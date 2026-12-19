@@ -77,6 +77,7 @@ for (let i = 0; i < 2; i++) {
   controller.userData.pulse = 0;
 
   controller.addEventListener('selectstart', onSelectStart);
+  controller.addEventListener('selectend', onSelectEnd);
   dolly.add(controller);
   controllers.push(controller);
 }
@@ -91,6 +92,8 @@ let snapReady = true;
 let manifest = null;
 let launcherGroup = null;
 let launcherPanels = [];
+const grabHandles = [];
+let grab = null;
 let toastCanvas = null;
 let toastCtx = null;
 let toastTex = null;
@@ -171,12 +174,14 @@ function buildLauncher() {
   const header = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 0.42),
     new THREE.MeshBasicMaterial({
-      map: makePanelTexture('MICRO-APPS', apps.length + ' available', 880, 168),
+      map: makePanelTexture('MICRO-APPS', apps.length + ' available — hold trigger on this bar to move', 880, 168),
       transparent: true
     })
   );
   header.position.set(0, 2.05, 0);
+  header.userData.grabTarget = launcherGroup;
   launcherGroup.add(header);
+  grabHandles.push(header);
 
   apps.forEach((app, i) => {
     const panel = new THREE.Mesh(
@@ -234,6 +239,7 @@ function setStatus(msg) {
 }
 
 const tmpMatrix = new THREE.Matrix4();
+const camPos = new THREE.Vector3();
 
 function controllerRay(controller) {
   tmpMatrix.identity().extractRotation(controller.matrixWorld);
@@ -258,7 +264,16 @@ function updatePointers(dt) {
     controllerRay(controller);
     let length = RAY_LENGTH;
     let hovered = null;
-    if (launcherPanels.length) {
+    const dragging = grab && grab.controller === controller;
+    if (dragging) {
+      // Keep the grab point under the ray and yaw the window to face the user.
+      const desired = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, grab.distance);
+      camPos.setFromMatrixPosition(camera.matrixWorld);
+      grab.target.rotation.y = Math.atan2(camPos.x - grab.target.position.x, camPos.z - grab.target.position.z);
+      const offset = grab.localOffset.clone().applyQuaternion(grab.target.quaternion);
+      grab.target.position.copy(desired).sub(offset);
+      length = grab.distance;
+    } else if (launcherPanels.length) {
       const hits = raycaster.intersectObjects(launcherPanels, false);
       if (hits.length) {
         hovered = hits[0].object;
@@ -281,7 +296,7 @@ function updatePointers(dt) {
 
     ray.scale.z = length;
     reticle.position.z = -(length - 0.02);
-    reticle.material.color.set(hovered ? 0x9fe8a9 : 0x6f9fff);
+    reticle.material.color.set(dragging ? 0xffd166 : hovered ? 0x9fe8a9 : 0x6f9fff);
   }
 }
 
@@ -297,6 +312,7 @@ async function launchApp(app) {
     const group = new THREE.Group();
     scene.add(group);
     const callbacks = [];
+    const unmountCallbacks = [];
     const api = {
       THREE,
       scene,
@@ -304,26 +320,64 @@ async function launchApp(app) {
       controllers,
       camera,
       renderer,
-      onFrame(cb) { callbacks.push(cb); }
+      onFrame(cb) { callbacks.push(cb); },
+      close() { unmountApp(app.id); },
+      onUnmount(cb) { unmountCallbacks.push(cb); }
     };
     appDef.mount(api);
     frameCallbacks.set(app.id, callbacks);
-    mountedApps.set(app.id, { app, group, api });
+    mountedApps.set(app.id, { app, group, api, unmountCallbacks });
     setStatus(app.name + ' loaded');
   } catch (err) {
     setStatus('failed to load ' + app.name + ': ' + err.message);
   }
 }
 
+function unmountApp(id) {
+  const entry = mountedApps.get(id);
+  if (!entry) return;
+  for (const cb of entry.unmountCallbacks) {
+    try { cb(); } catch (err) { /* cleanup errors must not block unmount */ }
+  }
+  scene.remove(entry.group);
+  entry.group.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      if (obj.material.map) obj.material.map.dispose();
+      obj.material.dispose();
+    }
+  });
+  frameCallbacks.delete(id);
+  mountedApps.delete(id);
+  setStatus(entry.app.name + ' closed');
+}
+
 function onSelectStart(event) {
   const controller = event.target;
   controller.userData.pulse = 0.15;
-  if (!launcherPanels.length) return;
   controllerRay(controller);
+  if (grabHandles.length) {
+    const grabHits = raycaster.intersectObjects(grabHandles, false);
+    if (grabHits.length) {
+      const target = grabHits[0].object.userData.grabTarget;
+      grab = {
+        controller,
+        target,
+        distance: grabHits[0].distance,
+        localOffset: target.worldToLocal(grabHits[0].point.clone())
+      };
+      return;
+    }
+  }
+  if (!launcherPanels.length) return;
   const hits = raycaster.intersectObjects(launcherPanels, false);
   if (hits.length && hits[0].object.userData.app) {
     launchApp(hits[0].object.userData.app);
   }
+}
+
+function onSelectEnd(event) {
+  if (grab && grab.controller === event.target) grab = null;
 }
 
 async function startVR() {
@@ -345,6 +399,7 @@ async function startVR() {
     overlay.classList.add('hidden');
     session.addEventListener('end', () => {
       session = null;
+      grab = null;
       overlay.classList.remove('hidden');
       status.textContent = 'session ended — tap Enter VR to go back in';
     });
