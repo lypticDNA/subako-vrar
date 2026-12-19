@@ -40,6 +40,7 @@ scene.add(floor);
 const raycaster = new THREE.Raycaster();
 const controllerMatrices = [];
 const controllers = [];
+const RAY_LENGTH = 4;
 for (let i = 0; i < 2; i++) {
   const controller = renderer.xr.getController(i);
   const tip = new THREE.Mesh(
@@ -47,6 +48,34 @@ for (let i = 0; i < 2; i++) {
     new THREE.MeshBasicMaterial({ color: 0x6f9fff })
   );
   controller.add(tip);
+
+  // Pointer ray: unit length along local -Z, stretched per frame to the hit distance.
+  const rayGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 6, 1, true);
+  rayGeo.rotateX(-Math.PI / 2);
+  rayGeo.translate(0, 0, -0.5);
+  const ray = new THREE.Mesh(
+    rayGeo,
+    new THREE.MeshBasicMaterial({
+      color: 0x6f9fff,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide
+    })
+  );
+  ray.visible = false;
+  controller.add(ray);
+
+  const reticle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.012, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0x6f9fff })
+  );
+  reticle.visible = false;
+  controller.add(reticle);
+
+  controller.userData.ray = ray;
+  controller.userData.reticle = reticle;
+  controller.userData.pulse = 0;
+
   controller.addEventListener('selectstart', onSelectStart);
   dolly.add(controller);
   controllers.push(controller);
@@ -61,6 +90,10 @@ let session = null;
 let snapReady = true;
 let manifest = null;
 let launcherGroup = null;
+let launcherPanels = [];
+let toastCanvas = null;
+let toastCtx = null;
+let toastTex = null;
 const frameCallbacks = new Map();
 const mountedApps = new Map();
 
@@ -82,7 +115,7 @@ async function loadManifest() {
         manifest._base = GITHUB_PAGES_BASE;
       }
     } catch (err) {
-      status.textContent = 'could not load app registry (offline?)';
+      setStatus('could not load app registry (offline?)');
     }
   }
   renderAppList();
@@ -156,15 +189,108 @@ function buildLauncher() {
     panel.position.set(0, 1.55 - i * 0.62, 0);
     panel.userData.app = app;
     launcherGroup.add(panel);
+    launcherPanels.push(panel);
   });
+
+  buildToast(1.55 - apps.length * 0.62 - 0.05);
+}
+
+function buildToast(y) {
+  toastCanvas = document.createElement('canvas');
+  toastCanvas.width = 880;
+  toastCanvas.height = 96;
+  toastCtx = toastCanvas.getContext('2d');
+  toastTex = new THREE.CanvasTexture(toastCanvas);
+  const toast = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.2, 0.24),
+    new THREE.MeshBasicMaterial({ map: toastTex, transparent: true })
+  );
+  toast.position.set(0, y, 0);
+  launcherGroup.add(toast);
+  drawToast('point at a panel and pull the trigger');
+}
+
+function drawToast(msg) {
+  if (!toastCtx) return;
+  const w = toastCanvas.width;
+  const h = toastCanvas.height;
+  toastCtx.clearRect(0, 0, w, h);
+  toastCtx.fillStyle = 'rgba(20, 28, 52, 0.92)';
+  toastCtx.beginPath();
+  toastCtx.roundRect(4, 4, w - 8, h - 8, 14);
+  toastCtx.fill();
+  toastCtx.strokeStyle = '#3a4a6b';
+  toastCtx.lineWidth = 3;
+  toastCtx.stroke();
+  toastCtx.fillStyle = '#e6ecff';
+  toastCtx.font = '30px system-ui, sans-serif';
+  toastCtx.fillText(msg, 24, 60);
+  toastTex.needsUpdate = true;
+}
+
+function setStatus(msg) {
+  status.textContent = msg;
+  drawToast(msg);
+}
+
+const tmpMatrix = new THREE.Matrix4();
+
+function controllerRay(controller) {
+  tmpMatrix.identity().extractRotation(controller.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpMatrix);
+  return raycaster;
+}
+
+function updatePointers(dt) {
+  const presenting = renderer.xr.isPresenting;
+  for (const panel of launcherPanels) {
+    panel.scale.set(1, 1, 1);
+    panel.material.color.set(0xffffff);
+  }
+  for (const controller of controllers) {
+    const ray = controller.userData.ray;
+    const reticle = controller.userData.reticle;
+    ray.visible = presenting;
+    reticle.visible = presenting;
+    if (!presenting) continue;
+
+    controllerRay(controller);
+    let length = RAY_LENGTH;
+    let hovered = null;
+    if (launcherPanels.length) {
+      const hits = raycaster.intersectObjects(launcherPanels, false);
+      if (hits.length) {
+        hovered = hits[0].object;
+        length = hits[0].distance;
+      }
+    }
+    if (hovered) {
+      hovered.scale.set(1.06, 1.15, 1);
+      hovered.material.color.set(0xfff0c0);
+    }
+
+    if (controller.userData.pulse > 0) {
+      controller.userData.pulse -= dt;
+      ray.material.color.set(0xffffff);
+      ray.material.opacity = 1;
+    } else {
+      ray.material.color.set(0x6f9fff);
+      ray.material.opacity = 0.55;
+    }
+
+    ray.scale.z = length;
+    reticle.position.z = -(length - 0.02);
+    reticle.material.color.set(hovered ? 0x9fe8a9 : 0x6f9fff);
+  }
 }
 
 async function launchApp(app) {
   if (mountedApps.has(app.id)) {
-    status.textContent = app.name + ' is already running';
+    setStatus(app.name + ' is already running');
     return;
   }
-  status.textContent = 'loading ' + app.name + '...';
+  setStatus('loading ' + app.name + '...');
   try {
     const mod = await import(resolveEntry(app.entry));
     const appDef = mod.default || mod;
@@ -183,19 +309,18 @@ async function launchApp(app) {
     appDef.mount(api);
     frameCallbacks.set(app.id, callbacks);
     mountedApps.set(app.id, { app, group, api });
-    status.textContent = app.name + ' loaded';
+    setStatus(app.name + ' loaded');
   } catch (err) {
-    status.textContent = 'failed to load ' + app.name + ': ' + err.message;
+    setStatus('failed to load ' + app.name + ': ' + err.message);
   }
 }
 
 function onSelectStart(event) {
-  if (!launcherGroup) return;
   const controller = event.target;
-  const matrix = new THREE.Matrix4().identity().extractRotation(controller.matrixWorld);
-  raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
-  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(matrix);
-  const hits = raycaster.intersectObjects(launcherGroup.children, false);
+  controller.userData.pulse = 0.15;
+  if (!launcherPanels.length) return;
+  controllerRay(controller);
+  const hits = raycaster.intersectObjects(launcherPanels, false);
   if (hits.length && hits[0].object.userData.app) {
     launchApp(hits[0].object.userData.app);
   }
@@ -271,6 +396,7 @@ renderer.setAnimationLoop((time) => {
   const dt = Math.min((time - lastTime) / 1000, 0.1);
   lastTime = time;
   updateLocomotion(dt);
+  updatePointers(dt);
   for (const callbacks of frameCallbacks.values()) {
     for (const cb of callbacks) cb(dt, time / 1000);
   }
