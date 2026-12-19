@@ -11,7 +11,7 @@ const STARTER = [
 ].join('\n');
 
 export default defineApp({
-  mount({ THREE, scene, group, onFrame, controllers }) {
+  mount({ THREE, scene, group, onFrame, controllers, camera, close, onUnmount }) {
     let code = STARTER;
     const logs = ['dev-studio ready — type JS, press RUN'];
     let callbacks = [];
@@ -27,6 +27,55 @@ export default defineApp({
     );
     consolePanel.position.set(0, 1.8, -1.6);
     group.add(consolePanel);
+
+    // Window title bar (grab handle) + close button.
+    const barCanvas = document.createElement('canvas');
+    barCanvas.width = 960;
+    barCanvas.height = 80;
+    const barCtx = barCanvas.getContext('2d');
+    barCtx.fillStyle = 'rgba(20, 28, 52, 0.95)';
+    barCtx.beginPath();
+    barCtx.roundRect(2, 2, 956, 76, 12);
+    barCtx.fill();
+    barCtx.strokeStyle = '#3a4a6b';
+    barCtx.lineWidth = 3;
+    barCtx.stroke();
+    barCtx.fillStyle = '#e6ecff';
+    barCtx.font = 'bold 34px system-ui, sans-serif';
+    barCtx.fillText('DEV STUDIO', 24, 52);
+    barCtx.fillStyle = '#8fa0d0';
+    barCtx.font = '24px system-ui, sans-serif';
+    barCtx.textAlign = 'right';
+    barCtx.fillText('hold trigger to move', 820, 50);
+    const titleBar = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 0.2),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(barCanvas), transparent: true })
+    );
+    titleBar.position.set(0, 2.66, -1.6);
+    group.add(titleBar);
+
+    const closeCanvas = document.createElement('canvas');
+    closeCanvas.width = 128;
+    closeCanvas.height = 128;
+    const closeCtx = closeCanvas.getContext('2d');
+    closeCtx.fillStyle = '#4a2226';
+    closeCtx.beginPath();
+    closeCtx.roundRect(4, 4, 120, 120, 16);
+    closeCtx.fill();
+    closeCtx.strokeStyle = '#8a3a3a';
+    closeCtx.lineWidth = 4;
+    closeCtx.stroke();
+    closeCtx.fillStyle = '#ffb0b0';
+    closeCtx.font = 'bold 64px system-ui, sans-serif';
+    closeCtx.textAlign = 'center';
+    closeCtx.textBaseline = 'middle';
+    closeCtx.fillText('X', 64, 68);
+    const closeBtn = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.2, 0.2),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(closeCanvas), transparent: true })
+    );
+    closeBtn.position.set(1.06, 2.66, -1.59);
+    group.add(closeBtn);
 
     const kb = new THREE.Group();
     kb.position.set(0, 0.92, -1.6);
@@ -82,16 +131,43 @@ export default defineApp({
 
     const raycaster = new THREE.Raycaster();
     const tmpMatrix = new THREE.Matrix4();
+    const camPos = new THREE.Vector3();
+    let grab = null;
 
-    function onSelect(event) {
-      const controller = event.target;
+    function setRay(controller) {
       tmpMatrix.identity().extractRotation(controller.matrixWorld);
       raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
       raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpMatrix);
+    }
+
+    function onSelect(event) {
+      const controller = event.target;
+      setRay(controller);
+      if (raycaster.intersectObject(closeBtn, false).length) {
+        close();
+        return;
+      }
+      const grabHits = raycaster.intersectObject(titleBar, false);
+      if (grabHits.length) {
+        grab = {
+          controller,
+          distance: grabHits[0].distance,
+          localOffset: group.worldToLocal(grabHits[0].point.clone())
+        };
+        return;
+      }
       const hits = raycaster.intersectObjects(keyMeshes, false);
       if (hits.length) press(hits[0].object.userData);
     }
-    controllers.forEach((c) => c.addEventListener('selectstart', onSelect));
+
+    function onSelectEnd(event) {
+      if (grab && grab.controller === event.target) grab = null;
+    }
+
+    controllers.forEach((c) => {
+      c.addEventListener('selectstart', onSelect);
+      c.addEventListener('selectend', onSelectEnd);
+    });
 
     function press(key) {
       if (key.action === 'back') code = code.slice(0, -1);
@@ -177,7 +253,24 @@ export default defineApp({
     panel.append(title, ta, btn);
     document.body.appendChild(panel);
 
+    onUnmount(() => {
+      controllers.forEach((c) => {
+        c.removeEventListener('selectstart', onSelect);
+        c.removeEventListener('selectend', onSelectEnd);
+      });
+      panel.remove();
+    });
+
     onFrame((dt, t) => {
+      if (grab) {
+        // Keep the grab point under the ray and yaw the window to face the user.
+        setRay(grab.controller);
+        const desired = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, grab.distance);
+        camPos.setFromMatrixPosition(camera.matrixWorld);
+        group.rotation.y = Math.atan2(camPos.x - group.position.x, camPos.z - group.position.z);
+        const offset = grab.localOffset.clone().applyQuaternion(group.quaternion);
+        group.position.copy(desired).sub(offset);
+      }
       for (const cb of callbacks) cb(dt, t);
     });
 
