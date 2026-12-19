@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
-  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.3.0/web-bundle.zip",
+  "version": "0.3.1",
+  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.3.1/web-bundle.zip",
   "apkVersionCode": 1,
   "apkUrl": "",
   "apps": [
@@ -10,6 +10,13 @@
       "version": "0.1.0",
       "description": "First in-world micro-app: a spinning torus knot.",
       "entry": "micro-apps/hello-world/index.js"
+    },
+    {
+      "id": "orb-playground",
+      "name": "Orb Playground",
+      "version": "0.1.0",
+      "description": "Point + trigger to spawn or fling bouncing orbs (click in 2D).",
+      "entry": "micro-apps/orb-playground/index.js"
     },
     {
       "id": "dev-studio",

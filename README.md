@@ -78,6 +78,10 @@ gh release create v0.2.0 web-bundle.zip --repo lypticDNA/subako-vrar
   whatever the app adds to `group` appears in the world, and `onFrame(cb)` registers
   per-frame callbacks.
 - `micro-apps/hello-world/` — sample micro-app (spinning torus knot).
+- `micro-apps/orb-playground/` — interactive physics toy: point a controller and pull the
+  trigger to spawn or fling bouncing orbs (mouse click in 2D mode).
+- Fix: `loadManifest()` previously returned early when the local `manifest.json` loaded
+  (the APK case), so the in-world app panel was never built — apps now always render.
 - `world/main.js` — fetches the manifest (local `manifest.json` first, GitHub raw as
   fallback), renders an in-world MICRO-APPS panel in front of spawn, and launches apps
   via controller trigger raycast; the 2D overlay also lists apps as buttons.
