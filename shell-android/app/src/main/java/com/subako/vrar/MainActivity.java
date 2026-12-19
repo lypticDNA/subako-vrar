@@ -4,9 +4,15 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.core.content.FileProvider;
 
@@ -19,6 +25,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.ZipEntry;
@@ -35,22 +44,254 @@ public class MainActivity extends Activity {
     private WebServer server;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
+    private TextView apkVersionText;
+    private TextView webVersionText;
+    private TextView updateStatusText;
+    private TextView serverStatusText;
+    private Button updateWebButton;
+    private Button updateApkButton;
+    private Button openButton;
+    private Button restartButton;
+
+    // Latest state from the update check (written on the io thread, read on the UI thread).
+    private volatile String latestWebVersion = "";
+    private volatile String latestBundleUrl = "";
+    private volatile int latestApkVersionCode = 0;
+    private volatile String latestApkUrl = "";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ensureBundledWeb();
-        startServer();
+        buildUi();
+        refreshVersionInfo();
+        setServerStatus(false);
         io.execute(this::checkForUpdates);
-        launchBrowser();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         io.shutdownNow();
+        stopServer();
+    }
+
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(24);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("subako-vrar shell");
+        title.setTextSize(24);
+        title.setTypeface(null, Typeface.BOLD);
+        root.addView(title);
+
+        apkVersionText = new TextView(this);
+        apkVersionText.setTextSize(16);
+        root.addView(apkVersionText);
+
+        webVersionText = new TextView(this);
+        webVersionText.setTextSize(16);
+        root.addView(webVersionText);
+
+        updateStatusText = new TextView(this);
+        updateStatusText.setTextSize(16);
+        updateStatusText.setPadding(0, dp(16), 0, dp(8));
+        updateStatusText.setText("Checking for updates...");
+        root.addView(updateStatusText);
+
+        updateWebButton = makeButton("Install web update");
+        updateWebButton.setVisibility(View.GONE);
+        updateWebButton.setOnClickListener(v -> installWebUpdate());
+        root.addView(updateWebButton);
+
+        updateApkButton = makeButton("Install shell APK update");
+        updateApkButton.setVisibility(View.GONE);
+        updateApkButton.setOnClickListener(v -> installApkUpdate());
+        root.addView(updateApkButton);
+
+        serverStatusText = new TextView(this);
+        serverStatusText.setTextSize(16);
+        serverStatusText.setPadding(0, dp(16), 0, dp(8));
+        root.addView(serverStatusText);
+
+        openButton = makeButton("Run server and open world");
+        openButton.setOnClickListener(v -> openWorld());
+        root.addView(openButton);
+
+        restartButton = makeButton("Restart web service");
+        restartButton.setOnClickListener(v -> restartService());
+        root.addView(restartButton);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(root);
+        setContentView(scroll);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private Button makeButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextSize(16);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(8), 0, 0);
+        button.setLayoutParams(lp);
+        return button;
+    }
+
+    private void refreshVersionInfo() {
+        apkVersionText.setText("Shell APK: " + BuildConfig.VERSION_NAME
+                + " (code " + BuildConfig.VERSION_CODE + ")");
+        String installed = installedWebVersion();
+        webVersionText.setText("Web bundle: " + (installed.isEmpty() ? "unknown" : installed));
+    }
+
+    /** Version of the web bundle actually installed in private storage. */
+    private String installedWebVersion() {
+        File manifestFile = new File(webDir(), "manifest.json");
+        if (manifestFile.exists()) {
+            try (InputStream in = new FileInputStream(manifestFile)) {
+                String version = new JSONObject(new String(readAll(in), "UTF-8")).optString("version");
+                if (!version.isEmpty()) {
+                    return version;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "installed manifest unreadable", e);
+            }
+        }
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getString("webVersion", "");
+    }
+
+    private void setServerStatus(boolean running) {
+        runOnUiThread(() -> serverStatusText.setText(running
+                ? "Web service: running at http://127.0.0.1:" + PORT + "/"
+                : "Web service: stopped"));
+    }
+
+    private void checkForUpdates() {
+        try {
+            JSONObject manifest = fetchJson(MANIFEST_URL);
+            if (manifest == null) {
+                runOnUiThread(() -> updateStatusText.setText("Update check failed (offline?)"));
+                return;
+            }
+            latestWebVersion = manifest.optString("version");
+            latestBundleUrl = manifest.optString("bundleUrl");
+            latestApkVersionCode = manifest.optInt("apkVersionCode", 0);
+            latestApkUrl = manifest.optString("apkUrl");
+            runOnUiThread(this::showUpdateState);
+        } catch (Exception e) {
+            Log.e(TAG, "update check failed", e);
+            runOnUiThread(() -> updateStatusText.setText("Update check failed: " + e.getMessage()));
+        }
+    }
+
+    private void showUpdateState() {
+        String installed = installedWebVersion();
+        boolean webUpdate = !latestWebVersion.isEmpty()
+                && !latestWebVersion.equals(installed)
+                && !latestBundleUrl.isEmpty();
+        boolean apkUpdate = latestApkVersionCode > BuildConfig.VERSION_CODE && !latestApkUrl.isEmpty();
+        String stamp = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date());
+
+        if (webUpdate) {
+            updateStatusText.setText("Web update available: " + latestWebVersion
+                    + " (installed " + (installed.isEmpty() ? "unknown" : installed) + ")\nLast checked " + stamp);
+            updateWebButton.setText("Install web update " + latestWebVersion);
+            updateWebButton.setVisibility(View.VISIBLE);
+        } else {
+            updateStatusText.setText("Web bundle up to date ("
+                    + (installed.isEmpty() ? "unknown" : installed) + ")\nLast checked " + stamp);
+            updateWebButton.setVisibility(View.GONE);
+        }
+        if (apkUpdate) {
+            updateApkButton.setText("Install shell APK update (code " + latestApkVersionCode + ")");
+            updateApkButton.setVisibility(View.VISIBLE);
+        } else {
+            updateApkButton.setVisibility(View.GONE);
+        }
+        refreshVersionInfo();
+    }
+
+    private void installWebUpdate() {
+        updateWebButton.setEnabled(false);
+        updateStatusText.setText("Downloading web update " + latestWebVersion + "...");
+        io.execute(() -> {
+            boolean ok = installBundle(latestBundleUrl);
+            runOnUiThread(() -> {
+                updateWebButton.setEnabled(true);
+                if (ok) {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("webVersion", latestWebVersion).apply();
+                    showUpdateState();
+                } else {
+                    updateStatusText.setText("Web update failed — check the connection and retry");
+                }
+            });
+        });
+    }
+
+    private void installApkUpdate() {
+        updateApkButton.setEnabled(false);
+        updateStatusText.setText("Downloading shell APK update...");
+        io.execute(() -> {
+            File apk = downloadToCache(latestApkUrl, ".apk");
+            runOnUiThread(() -> {
+                updateApkButton.setEnabled(true);
+                if (apk != null) {
+                    promptInstall(apk);
+                    updateStatusText.setText("Confirm the system installer prompt to update the shell APK");
+                } else {
+                    updateStatusText.setText("Shell APK download failed — retry");
+                }
+            });
+        });
+    }
+
+    private void openWorld() {
+        if (server == null) {
+            startServer();
+        }
+        if (server == null) {
+            return;
+        }
+        launchBrowser();
+    }
+
+    private void restartService() {
+        stopServer();
+        ensureBundledWeb();
+        startServer();
+    }
+
+    private void startServer() {
+        if (server != null) {
+            return;
+        }
+        try {
+            server = new WebServer(PORT, webDir());
+            server.start();
+            Log.i(TAG, "serving world at http://127.0.0.1:" + PORT + "/");
+            setServerStatus(true);
+        } catch (Exception e) {
+            Log.e(TAG, "server failed to start", e);
+            server = null;
+            runOnUiThread(() -> serverStatusText.setText("Web service: FAILED to start (see logcat)"));
+        }
+    }
+
+    private void stopServer() {
         if (server != null) {
             server.stop();
+            server = null;
         }
+        setServerStatus(false);
     }
 
     private File webDir() {
@@ -90,45 +331,6 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {
             Log.e(TAG, "asset copy failed", e);
-        }
-    }
-
-    private void startServer() {
-        try {
-            server = new WebServer(PORT, webDir());
-            server.start();
-            Log.i(TAG, "serving world at http://127.0.0.1:" + PORT + "/");
-        } catch (Exception e) {
-            Log.e(TAG, "server failed to start", e);
-        }
-    }
-
-    private void checkForUpdates() {
-        try {
-            JSONObject manifest = fetchJson(MANIFEST_URL);
-            if (manifest == null) {
-                return;
-            }
-            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-            String version = manifest.optString("version");
-            String stored = prefs.getString("webVersion", "");
-            if (!version.isEmpty() && !version.equals(stored)) {
-                String bundleUrl = manifest.optString("bundleUrl");
-                if (!bundleUrl.isEmpty() && installBundle(bundleUrl)) {
-                    prefs.edit().putString("webVersion", version).apply();
-                    Log.i(TAG, "web bundle updated to " + version);
-                }
-            }
-            int apkVersionCode = manifest.optInt("apkVersionCode", 0);
-            String apkUrl = manifest.optString("apkUrl");
-            if (apkVersionCode > BuildConfig.VERSION_CODE && !apkUrl.isEmpty()) {
-                File apk = downloadToCache(apkUrl, ".apk");
-                if (apk != null) {
-                    promptInstall(apk);
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "update check failed", e);
         }
     }
 
