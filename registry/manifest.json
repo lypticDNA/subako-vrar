@@ -1,8 +1,8 @@
 {
-  "version": "0.3.4",
-  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.3.4/web-bundle.zip",
-  "apkVersionCode": 1,
-  "apkUrl": "",
+  "version": "0.4.0",
+  "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.4.0/web-bundle.zip",
+  "apkVersionCode": 2,
+  "apkUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.4.0/app-debug.apk",
   "apps": [
     {
       "id": "hello-world",
