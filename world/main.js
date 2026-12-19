@@ -70,19 +70,20 @@ async function loadManifest() {
     if (res.ok) {
       manifest = await res.json();
       manifest._base = new URL('.', location.href).href;
-      return;
     }
   } catch (err) {
     // fall through to GitHub
   }
-  try {
-    const res = await fetch(GITHUB_MANIFEST_URL);
-    if (res.ok) {
-      manifest = await res.json();
-      manifest._base = GITHUB_PAGES_BASE;
+  if (!manifest) {
+    try {
+      const res = await fetch(GITHUB_MANIFEST_URL);
+      if (res.ok) {
+        manifest = await res.json();
+        manifest._base = GITHUB_PAGES_BASE;
+      }
+    } catch (err) {
+      status.textContent = 'could not load app registry (offline?)';
     }
-  } catch (err) {
-    status.textContent = 'could not load app registry (offline?)';
   }
   renderAppList();
   buildLauncher();
@@ -175,6 +176,8 @@ async function launchApp(app) {
       scene,
       group,
       controllers,
+      camera,
+      renderer,
       onFrame(cb) { callbacks.push(cb); }
     };
     appDef.mount(api);
