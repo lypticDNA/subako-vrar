@@ -1,7 +1,7 @@
 {
   "version": "0.4.0",
   "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.4.0/web-bundle.zip",
-  "apkVersionCode": 3,
+  "apkVersionCode": 4,
   "apkUrl": "https://raw.githubusercontent.com/lypticDNA/subako-vrar/main/app-debug.apk",
   "apps": [
     {

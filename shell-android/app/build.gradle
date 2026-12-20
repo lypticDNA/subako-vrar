@@ -10,8 +10,8 @@ android {
         applicationId 'com.subako.vrar'
         minSdk 29
         targetSdk 34
-        versionCode 3
-        versionName '0.3.0'
+        versionCode 4
+        versionName '0.4.0'
     }
 
     buildFeatures {
@@ -20,7 +20,10 @@ android {
 
     sourceSets {
         main {
-            assets.srcDirs += ['../../world', '../../sdk', '../../micro-apps', '../../registry']
+            // world/ and registry/ flatten to the assets root (index.html, manifest.json).
+            assets.srcDirs += ['../../world', '../../registry']
+            // sdk/ and micro-apps/ are added repo-style (see copyRepoStyleAssets below).
+            assets.srcDir(layout.buildDirectory.dir('generated/repo-style-assets'))
         }
     }
 
@@ -34,3 +37,13 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
 }
+
+// The shell serves the flattened world at "/", so manifest entries resolve to
+// /micro-apps/<id>/index.js and each app's `import '../../sdk/subako.js'` resolves
+// to /sdk/subako.js. Ship those repo-style paths inside the APK assets as well.
+tasks.register('copyRepoStyleAssets', Copy) {
+    from('../../sdk') { into 'sdk' }
+    from('../../micro-apps') { into 'micro-apps' }
+    into layout.buildDirectory.dir('generated/repo-style-assets')
+}
+tasks.named('preBuild') { dependsOn tasks.named('copyRepoStyleAssets') }
