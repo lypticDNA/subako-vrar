@@ -78,6 +78,7 @@ for (let i = 0; i < 2; i++) {
 
   controller.addEventListener('selectstart', onSelectStart);
   controller.addEventListener('selectend', onSelectEnd);
+  controller.addEventListener('squeezestart', onSqueezeStart);
   dolly.add(controller);
   controllers.push(controller);
 }
@@ -92,6 +93,7 @@ let snapReady = true;
 let manifest = null;
 let launcherGroup = null;
 let launcherPanels = [];
+let menuVisible = true;
 const grabHandles = [];
 let grab = null;
 let toastCanvas = null;
@@ -298,7 +300,7 @@ function buildToast(y) {
   );
   toast.position.set(0, y, 0);
   launcherGroup.add(toast);
-  drawToast('point at a panel and pull the trigger');
+  drawToast('trigger: select · grip: hide menu');
 }
 
 function drawToast(msg) {
@@ -359,7 +361,7 @@ function updatePointers(dt) {
       const offset = grab.localOffset.clone().applyQuaternion(grab.target.quaternion);
       grab.target.position.copy(desired).sub(offset);
       length = grab.distance;
-    } else if (launcherPanels.length) {
+    } else if (menuVisible && launcherPanels.length) {
       const hits = raycaster.intersectObjects(launcherPanels, false);
       if (hits.length) {
         hovered = hits[0].object;
@@ -438,11 +440,35 @@ function unmountApp(id) {
   setStatus(entry.app.name + ' closed');
 }
 
+const menuForward = new THREE.Vector3();
+
+function setMenuVisible(visible) {
+  if (!launcherGroup) return;
+  menuVisible = visible;
+  launcherGroup.visible = visible;
+  if (!visible) {
+    grab = null;
+    setStatus('menu hidden — grip either controller to show it');
+    return;
+  }
+  camPos.setFromMatrixPosition(camera.matrixWorld);
+  camera.getWorldDirection(menuForward);
+  menuForward.y = 0;
+  menuForward.normalize();
+  launcherGroup.position.set(camPos.x + menuForward.x * 1.4, 0, camPos.z + menuForward.z * 1.4);
+  launcherGroup.rotation.y = Math.atan2(camPos.x - launcherGroup.position.x, camPos.z - launcherGroup.position.z);
+  setStatus('menu shown — grip either controller to hide it');
+}
+
+function onSqueezeStart() {
+  setMenuVisible(!menuVisible);
+}
+
 function onSelectStart(event) {
   const controller = event.target;
   controller.userData.pulse = 0.15;
   controllerRay(controller);
-  if (grabHandles.length) {
+  if (menuVisible && grabHandles.length) {
     const grabHits = raycaster.intersectObjects(grabHandles, false);
     if (grabHits.length) {
       const target = grabHits[0].object.userData.grabTarget;
@@ -455,7 +481,7 @@ function onSelectStart(event) {
       return;
     }
   }
-  if (!launcherPanels.length) return;
+  if (!menuVisible || !launcherPanels.length) return;
   const hits = raycaster.intersectObjects(launcherPanels, false);
   if (hits.length && hits[0].object.userData.app) {
     launchApp(hits[0].object.userData.app);
