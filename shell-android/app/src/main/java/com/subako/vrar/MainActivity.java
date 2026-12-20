@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
             "https://raw.githubusercontent.com/lypticDNA/subako-vrar/main/registry/manifest.json";
     private static final int PORT = 8081;
     private static final String PREFS = "subako";
+    private static final String PREF_BUNDLED_APK_CODE = "bundledApkCode";
 
     private WebServer server;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -66,6 +67,11 @@ public class MainActivity extends Activity {
         buildUi();
         refreshVersionInfo();
         setServerStatus(false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         io.execute(this::checkForUpdates);
     }
 
@@ -299,25 +305,53 @@ public class MainActivity extends Activity {
     }
 
     private void ensureBundledWeb() {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         File web = webDir();
-        if (web.exists() && web.list() != null && web.list().length > 0) {
+        boolean hasWeb = web.exists() && web.list() != null && web.list().length > 0;
+        if (hasWeb && prefs.getInt(PREF_BUNDLED_APK_CODE, -1) == BuildConfig.VERSION_CODE) {
             return;
         }
-        copyAssets("", web);
+
+        File staging = new File(getFilesDir(), "web_bundled_new");
+        File backup = new File(getFilesDir(), "web_bundled_old");
+        deleteRecursively(staging);
+        deleteRecursively(backup);
+        if (!copyAssets("", staging) || staging.list() == null || staging.list().length == 0) {
+            deleteRecursively(staging);
+            Log.e(TAG, "bundled web assets are empty or unreadable");
+            return;
+        }
+        if (web.exists() && !web.renameTo(backup)) {
+            deleteRecursively(staging);
+            Log.e(TAG, "could not stage the installed web bundle");
+            return;
+        }
+        if (!staging.renameTo(web)) {
+            if (backup.exists() && !backup.renameTo(web)) {
+                Log.e(TAG, "could not restore the installed web bundle");
+            }
+            deleteRecursively(staging);
+            Log.e(TAG, "could not install bundled web assets");
+            return;
+        }
+        deleteRecursively(backup);
+        prefs.edit().putInt(PREF_BUNDLED_APK_CODE, BuildConfig.VERSION_CODE).apply();
     }
 
-    private void copyAssets(String assetPath, File dest) {
+    private boolean copyAssets(String assetPath, File dest) {
         try {
             String[] items = getAssets().list(assetPath);
             if (items == null) {
-                return;
+                return false;
             }
             dest.mkdirs();
             for (String name : items) {
                 String child = assetPath.isEmpty() ? name : assetPath + "/" + name;
                 String[] sub = getAssets().list(child);
                 if (sub != null && sub.length > 0) {
-                    copyAssets(child, new File(dest, name));
+                    if (!copyAssets(child, new File(dest, name))) {
+                        return false;
+                    }
                 } else {
                     try (InputStream in = getAssets().open(child);
                          OutputStream out = new FileOutputStream(new File(dest, name))) {
@@ -329,8 +363,10 @@ public class MainActivity extends Activity {
                     }
                 }
             }
+            return true;
         } catch (Exception e) {
             Log.e(TAG, "asset copy failed", e);
+            return false;
         }
     }
 
