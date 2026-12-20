@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>subako-vrar — blank world</title>
+  <title>Subako Reality — blank world</title>
   <style>
     html, body { margin: 0; height: 100%; background: #0b0e1a; color: #cfd8ff;
       font-family: system-ui, sans-serif; overflow: hidden; }
@@ -16,20 +16,42 @@
     #enter-vr { padding: 12px 28px; font-size: 16px; border: 1px solid #3a4a6b;
       border-radius: 8px; background: #1a2340; color: #e6ecff; cursor: pointer; }
     #enter-vr:hover { background: #24315a; }
-    .app-btn { padding: 8px 16px; font-size: 14px; border: 1px solid #3a4a6b;
-      border-radius: 6px; background: #141c34; color: #cfd8ff; cursor: pointer; }
+    #app-window { position: fixed; left: 20px; top: 20px; width: 272px;
+      background: rgba(13, 17, 32, 0.96); border: 1px solid #3a4a6b; border-radius: 10px;
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55); z-index: 20; user-select: none; }
+    #app-window-titlebar { display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; border-bottom: 1px solid #232c44; border-radius: 10px 10px 0 0;
+      background: #141c34; cursor: grab; touch-action: none; }
+    #app-window-titlebar:active { cursor: grabbing; }
+    #app-window-titlebar .title { font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+      color: #8fa0d0; font-weight: 600; }
+    #app-window-titlebar .hint { font-size: 11px; color: #5c6a94; }
+    #app-list { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+    .app-btn { display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      font-size: 14px; border: 1px solid #3a4a6b; border-radius: 8px; background: #141c34;
+      color: #cfd8ff; cursor: pointer; text-align: left; font-family: inherit; }
     .app-btn:hover { background: #1e2a4e; }
-    #app-list { display: flex; flex-direction: column; gap: 6px; }
+    .app-btn .icon { width: 30px; height: 30px; flex: none; }
+    .app-btn .icon svg { width: 100%; height: 100%; display: block; }
+    .app-btn .meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .app-btn .name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-btn .ver { font-size: 11px; color: #8fa0d0; }
     .hint { font-size: 12px; color: #5c6a94; margin: 0; max-width: 320px; }
     canvas { display: block; }
   </style>
 </head>
 <body>
   <div id="overlay">
-    <h1>subako-vrar</h1>
+    <h1>Subako Reality</h1>
     <p id="status">blank world — ready</p>
     <button id="enter-vr">Enter VR</button>
-    <div id="app-list"></div>
+    <div id="app-window">
+      <div id="app-window-titlebar">
+        <span class="title">Apps</span>
+        <span class="hint">drag to move</span>
+      </div>
+      <div id="app-list"></div>
+    </div>
     <p class="hint">On the PICO 4 Ultra: open this page in the PICO Browser, then tap Enter VR.
       Left stick moves, right stick snap-turns. Point at a micro-app panel and pull the
       trigger to launch it.</p>

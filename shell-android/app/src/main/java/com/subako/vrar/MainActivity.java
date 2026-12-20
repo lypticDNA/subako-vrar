@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("subako-vrar shell");
+        title.setText("Subako Reality shell");
         title.setTextSize(24);
         title.setTypeface(null, Typeface.BOLD);
         root.addView(title);

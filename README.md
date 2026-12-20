@@ -1,5 +1,5 @@
-# subako-vrar
-A space for building AR and VR environments
+# Subako Reality
+A space for building AR and VR environments (repo: `subako-vrar`)
 
 ## Blank world (Phase 1)
 

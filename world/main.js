@@ -130,24 +130,99 @@ function resolveEntry(entry) {
   return new URL(entry, manifest._base || location.href).href;
 }
 
+const FALLBACK_ICON =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>" +
+  "<rect x='10' y='10' width='28' height='28' rx='7' fill='none' stroke='#cfd8ff' stroke-width='4'/>" +
+  "<circle cx='24' cy='24' r='5' fill='#cfd8ff'/></svg>";
+
+const PORTAL_ICON =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'>" +
+  "<circle cx='24' cy='24' r='16' fill='none' stroke='#6f9fff' stroke-width='7' stroke-opacity='0.3'/>" +
+  "<circle cx='24' cy='24' r='16' fill='none' stroke='#8fb4ff' stroke-width='4'/>" +
+  "<circle cx='24' cy='24' r='6' fill='#ffd166'/></svg>";
+
+function iconFor(app) {
+  return app.icon || FALLBACK_ICON;
+}
+
 function renderAppList() {
   if (!appList || !manifest) return;
   appList.innerHTML = '';
   for (const app of manifest.apps || []) {
     const btn = document.createElement('button');
     btn.className = 'app-btn';
-    btn.textContent = app.name + '  v' + app.version;
     btn.title = app.description || '';
+    const icon = document.createElement('span');
+    icon.className = 'icon';
+    icon.innerHTML = iconFor(app);
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = app.name;
+    const ver = document.createElement('span');
+    ver.className = 'ver';
+    ver.textContent = 'v' + app.version;
+    meta.appendChild(name);
+    meta.appendChild(ver);
+    btn.appendChild(icon);
+    btn.appendChild(meta);
     btn.addEventListener('click', () => launchApp(app));
     appList.appendChild(btn);
   }
 }
 
-function makePanelTexture(title, subtitle, width, height) {
+function makeWindowDraggable(win, handle) {
+  const KEY = 'subako.appWindowPos';
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      win.style.left = saved.x + 'px';
+      win.style.top = saved.y + 'px';
+    }
+  } catch (err) { /* storage unavailable */ }
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const rect = win.getBoundingClientRect();
+    const offX = e.clientX - rect.left;
+    const offY = e.clientY - rect.top;
+    let x = rect.left;
+    let y = rect.top;
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      x = Math.min(Math.max(ev.clientX - offX, 0), window.innerWidth - rect.width);
+      y = Math.min(Math.max(ev.clientY - offY, 0), window.innerHeight - rect.height);
+      win.style.left = x + 'px';
+      win.style.top = y + 'px';
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      try { localStorage.setItem(KEY, JSON.stringify({ x, y })); } catch (err) { /* storage unavailable */ }
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+}
+
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) {
+    t = t.slice(0, -1);
+  }
+  return t + '…';
+}
+
+function makePanelTexture(title, subtitle, width, height, iconSvg) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
   ctx.fillStyle = 'rgba(20, 28, 52, 0.92)';
   ctx.beginPath();
   ctx.roundRect(4, 4, width - 8, height - 8, 18);
@@ -155,13 +230,24 @@ function makePanelTexture(title, subtitle, width, height) {
   ctx.strokeStyle = '#3a4a6b';
   ctx.lineWidth = 3;
   ctx.stroke();
+  const iconSize = Math.min(120, height - 24);
+  const textX = 28 + iconSize + 22;
+  const maxText = width - textX - 24;
   ctx.fillStyle = '#e6ecff';
   ctx.font = 'bold 44px system-ui, sans-serif';
-  ctx.fillText(title, 28, 62);
+  ctx.fillText(fitText(ctx, title, maxText), textX, height * 0.42);
   ctx.fillStyle = '#8fa0d0';
   ctx.font = '30px system-ui, sans-serif';
-  ctx.fillText(subtitle, 28, 112);
-  return new THREE.CanvasTexture(canvas);
+  ctx.fillText(fitText(ctx, subtitle, maxText), textX, height * 0.72);
+  if (iconSvg) {
+    const img = new Image();
+    img.onload = () => {
+      ctx.drawImage(img, 28, (height - iconSize) / 2, iconSize, iconSize);
+      tex.needsUpdate = true;
+    };
+    img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(iconSvg);
+  }
+  return tex;
 }
 
 function buildLauncher() {
@@ -174,7 +260,7 @@ function buildLauncher() {
   const header = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 0.42),
     new THREE.MeshBasicMaterial({
-      map: makePanelTexture('MICRO-APPS', apps.length + ' available — hold trigger on this bar to move', 880, 168),
+      map: makePanelTexture('SUBAKO REALITY', apps.length + ' apps — hold trigger on this bar to move', 880, 168, PORTAL_ICON),
       transparent: true
     })
   );
@@ -187,7 +273,7 @@ function buildLauncher() {
     const panel = new THREE.Mesh(
       new THREE.PlaneGeometry(2.2, 0.5),
       new THREE.MeshBasicMaterial({
-        map: makePanelTexture(app.name, 'v' + app.version + ' — ' + (app.description || ''), 880, 200),
+        map: makePanelTexture(app.name, 'v' + app.version + ' — ' + (app.description || ''), 880, 200, iconFor(app)),
         transparent: true
       })
     );
@@ -409,6 +495,8 @@ async function startVR() {
 }
 
 enterBtn.addEventListener('click', startVR);
+
+makeWindowDraggable(document.getElementById('app-window'), document.getElementById('app-window-titlebar'));
 
 const MOVE_SPEED = 2.5;
 const SNAP_ANGLE = Math.PI / 4;

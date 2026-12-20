@@ -12,8 +12,9 @@
     </queries>
 
     <application
-        android:label="subako-vrar"
-        android:icon="@android:drawable/sym_def_app_icon">
+        android:label="Subako Reality"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
 
         <activity
             android:name=".MainActivity"
