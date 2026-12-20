@@ -3,7 +3,7 @@ import { defineApp } from '../../sdk/subako.js';
 const COLORS = [0x6f9fff, 0xff8866, 0x9fe8a9, 0xffd166, 0xd0a2ff];
 
 export default defineApp({
-  mount({ THREE, scene, group, controllers, camera, renderer, onFrame }) {
+  mount({ THREE, scene, group, controllers, camera, renderer, onFrame, onUnmount }) {
     const orbs = [];
     const raycaster = new THREE.Raycaster();
     const tmpMatrix = new THREE.Matrix4();
@@ -65,6 +65,11 @@ export default defineApp({
       interact(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
     }
     renderer.domElement.addEventListener('click', onClick);
+
+    onUnmount(() => {
+      controllers.forEach((c) => c.removeEventListener('selectstart', onSelect));
+      renderer.domElement.removeEventListener('click', onClick);
+    });
 
     onFrame((dt) => {
       for (const orb of orbs) {

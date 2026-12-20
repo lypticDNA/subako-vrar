@@ -101,6 +101,7 @@ let toastCtx = null;
 let toastTex = null;
 const frameCallbacks = new Map();
 const mountedApps = new Map();
+const loadingApps = new Set();
 
 async function loadManifest() {
   try {
@@ -151,8 +152,9 @@ function renderAppList() {
   if (!appList || !manifest) return;
   appList.innerHTML = '';
   for (const app of manifest.apps || []) {
+    const running = mountedApps.has(app.id);
     const btn = document.createElement('button');
-    btn.className = 'app-btn';
+    btn.className = running ? 'app-btn running' : 'app-btn';
     btn.title = app.description || '';
     const icon = document.createElement('span');
     icon.className = 'icon';
@@ -164,12 +166,12 @@ function renderAppList() {
     name.textContent = app.name;
     const ver = document.createElement('span');
     ver.className = 'ver';
-    ver.textContent = 'v' + app.version;
+    ver.textContent = running ? 'running — click to stop' : 'v' + app.version;
     meta.appendChild(name);
     meta.appendChild(ver);
     btn.appendChild(icon);
     btn.appendChild(meta);
-    btn.addEventListener('click', () => launchApp(app));
+    btn.addEventListener('click', () => toggleApp(app));
     appList.appendChild(btn);
   }
 }
@@ -219,7 +221,7 @@ function fitText(ctx, text, maxWidth) {
   return t + '…';
 }
 
-function makePanelTexture(title, subtitle, width, height, iconSvg) {
+function makePanelTexture(title, subtitle, width, height, iconSvg, running = false) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -229,7 +231,7 @@ function makePanelTexture(title, subtitle, width, height, iconSvg) {
   ctx.beginPath();
   ctx.roundRect(4, 4, width - 8, height - 8, 18);
   ctx.fill();
-  ctx.strokeStyle = '#3a4a6b';
+  ctx.strokeStyle = running ? '#9fe8a9' : '#3a4a6b';
   ctx.lineWidth = 3;
   ctx.stroke();
   const iconSize = Math.min(120, height - 24);
@@ -238,7 +240,7 @@ function makePanelTexture(title, subtitle, width, height, iconSvg) {
   ctx.fillStyle = '#e6ecff';
   ctx.font = 'bold 44px system-ui, sans-serif';
   ctx.fillText(fitText(ctx, title, maxText), textX, height * 0.42);
-  ctx.fillStyle = '#8fa0d0';
+  ctx.fillStyle = running ? '#9fe8a9' : '#8fa0d0';
   ctx.font = '30px system-ui, sans-serif';
   ctx.fillText(fitText(ctx, subtitle, maxText), textX, height * 0.72);
   if (iconSvg) {
@@ -250,6 +252,24 @@ function makePanelTexture(title, subtitle, width, height, iconSvg) {
     img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(iconSvg);
   }
   return tex;
+}
+
+function appPanelSubtitle(app) {
+  if (mountedApps.has(app.id)) return 'RUNNING — pull trigger to stop';
+  return 'v' + app.version + ' — ' + (app.description || '');
+}
+
+function refreshAppState(appId) {
+  renderAppList();
+  for (const panel of launcherPanels) {
+    if (panel.userData.app.id !== appId) continue;
+    const app = panel.userData.app;
+    const running = mountedApps.has(app.id);
+    const previousTexture = panel.material.map;
+    panel.material.map = makePanelTexture(app.name, appPanelSubtitle(app), 880, 200, iconFor(app), running);
+    panel.material.needsUpdate = true;
+    if (previousTexture) previousTexture.dispose();
+  }
 }
 
 function buildLauncher() {
@@ -275,7 +295,7 @@ function buildLauncher() {
     const panel = new THREE.Mesh(
       new THREE.PlaneGeometry(2.2, 0.5),
       new THREE.MeshBasicMaterial({
-        map: makePanelTexture(app.name, 'v' + app.version + ' — ' + (app.description || ''), 880, 200, iconFor(app)),
+        map: makePanelTexture(app.name, appPanelSubtitle(app), 880, 200, iconFor(app), mountedApps.has(app.id)),
         transparent: true
       })
     );
@@ -300,7 +320,7 @@ function buildToast(y) {
   );
   toast.position.set(0, y, 0);
   launcherGroup.add(toast);
-  drawToast('trigger: select · grip: hide menu');
+  drawToast('trigger: start/stop app · grip: hide menu');
 }
 
 function drawToast(msg) {
@@ -393,6 +413,11 @@ async function launchApp(app) {
     setStatus(app.name + ' is already running');
     return;
   }
+  if (loadingApps.has(app.id)) {
+    setStatus(app.name + ' is already loading');
+    return;
+  }
+  loadingApps.add(app.id);
   setStatus('loading ' + app.name + '...');
   try {
     const mod = await import(resolveEntry(app.entry));
@@ -415,9 +440,20 @@ async function launchApp(app) {
     appDef.mount(api);
     frameCallbacks.set(app.id, callbacks);
     mountedApps.set(app.id, { app, group, api, unmountCallbacks });
-    setStatus(app.name + ' loaded');
+    refreshAppState(app.id);
+    setStatus(app.name + ' enabled');
   } catch (err) {
     setStatus('failed to load ' + app.name + ': ' + err.message);
+  } finally {
+    loadingApps.delete(app.id);
+  }
+}
+
+function toggleApp(app) {
+  if (mountedApps.has(app.id)) {
+    unmountApp(app.id);
+  } else {
+    launchApp(app);
   }
 }
 
@@ -437,7 +473,8 @@ function unmountApp(id) {
   });
   frameCallbacks.delete(id);
   mountedApps.delete(id);
-  setStatus(entry.app.name + ' closed');
+  refreshAppState(id);
+  setStatus(entry.app.name + ' disabled');
 }
 
 const menuForward = new THREE.Vector3();
@@ -484,7 +521,7 @@ function onSelectStart(event) {
   if (!menuVisible || !launcherPanels.length) return;
   const hits = raycaster.intersectObjects(launcherPanels, false);
   if (hits.length && hits[0].object.userData.app) {
-    launchApp(hits[0].object.userData.app);
+    toggleApp(hits[0].object.userData.app);
   }
 }
 
