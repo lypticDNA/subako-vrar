@@ -541,7 +541,7 @@ async function startVR() {
   }
   try {
     session = await navigator.xr.requestSession('immersive-vr', {
-      optionalFeatures: ['local-floor', 'bounded-floor', 'handedness']
+      optionalFeatures: ['local-floor', 'bounded-floor', 'handedness', 'hand-tracking']
     });
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(session);

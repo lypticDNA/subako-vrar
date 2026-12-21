@@ -80,6 +80,9 @@ gh release create v0.2.0 web-bundle.zip --repo lypticDNA/subako-vrar
 - `micro-apps/hello-world/` — sample micro-app (spinning torus knot).
 - `micro-apps/orb-playground/` — interactive physics toy: point a controller and pull the
   trigger to spawn or fling bouncing orbs (mouse click in 2D mode).
+- `micro-apps/hand-tracking/` — Hand Lab: the shell requests the WebXR `hand-tracking`
+  feature, and the app renders live per-hand skeletons, a pinch/gesture readout panel,
+  and a gold orb you can pinch-drag and throw.
 - Fix: `loadManifest()` previously returned early when the local `manifest.json` loaded
   (the APK case), so the in-world app panel was never built — apps now always render.
 - `world/main.js` — fetches the manifest (local `manifest.json` first, GitHub raw as

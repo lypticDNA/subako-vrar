@@ -1,7 +1,7 @@
 {
   "version": "0.4.0",
   "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.4.0/web-bundle.zip",
-  "apkVersionCode": 5,
+  "apkVersionCode": 6,
   "apkUrl": "https://raw.githubusercontent.com/lypticDNA/subako-vrar/main/app-debug.apk",
   "apps": [
     {
@@ -27,6 +27,14 @@
       "version": "0.1.0",
       "description": "In-world JS editor + REPL with hot-reload. Develop inside the world.",
       "entry": "micro-apps/dev-studio/index.js"
+    },
+    {
+      "id": "hand-tracking",
+      "name": "Hand Lab",
+      "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M16 24V10a2.5 2.5 0 0 1 5 0v12M21 22V7a2.5 2.5 0 0 1 5 0v15M26 22V9a2.5 2.5 0 0 1 5 0v14M31 24V13a2.5 2.5 0 0 1 5 0v13c0 8-5 13-11 13s-9-3-11-9l-2-5a2.5 2.5 0 0 1 4.4-2.4L16 24' fill='none' stroke='#ffd166' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>",
+      "version": "0.1.0",
+      "description": "WebXR hand-tracking test: live hand skeletons, pinch/gesture readout, pinch-drag the gold orb.",
+      "entry": "micro-apps/hand-tracking/index.js"
     }
   ]
 }
