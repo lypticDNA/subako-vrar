@@ -83,6 +83,9 @@ gh release create v0.2.0 web-bundle.zip --repo lypticDNA/subako-vrar
 - `micro-apps/hand-tracking/` — Hand Lab: the shell requests the WebXR `hand-tracking`
   feature, and the app renders live per-hand skeletons, a pinch/gesture readout panel,
   and a gold orb you can pinch-drag and throw.
+- `micro-apps/ar-scan/` — AR Scan: an "Enter AR" passthrough mode (`immersive-ar` with
+  hit-test/anchors/plane/mesh/depth features) that renders the room scan live and lets
+  the trigger place an anchored platform to bounce orbs on.
 - Fix: `loadManifest()` previously returned early when the local `manifest.json` loaded
   (the APK case), so the in-world app panel was never built — apps now always render.
 - `world/main.js` — fetches the manifest (local `manifest.json` first, GitHub raw as

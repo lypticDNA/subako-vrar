@@ -4,14 +4,15 @@ const GITHUB_MANIFEST_URL =
   'https://raw.githubusercontent.com/lypticDNA/subako-vrar/main/registry/manifest.json';
 const GITHUB_PAGES_BASE = 'https://lypticdna.github.io/subako-vrar/';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(window.devicePixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.xr.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0e1a);
+const BG_COLOR = new THREE.Color(0x0b0e1a);
+scene.background = BG_COLOR;
 scene.fog = new THREE.Fog(0x0b0e1a, 25, 90);
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 200);
@@ -544,13 +545,15 @@ async function startVR() {
       optionalFeatures: ['local-floor', 'bounded-floor', 'handedness', 'hand-tracking']
     });
     renderer.xr.setReferenceSpaceType('local-floor');
+    scene.background = BG_COLOR;
+    renderer.setClearColor(BG_COLOR, 1);
     await renderer.xr.setSession(session);
     overlay.classList.add('hidden');
     session.addEventListener('end', () => {
       session = null;
       grab = null;
       overlay.classList.remove('hidden');
-      status.textContent = 'session ended — tap Enter VR to go back in';
+      status.textContent = 'session ended — tap Enter VR/AR to go back in';
     });
   } catch (err) {
     status.textContent = 'could not start VR session: ' + err.message;
@@ -558,6 +561,44 @@ async function startVR() {
 }
 
 enterBtn.addEventListener('click', startVR);
+
+async function startAR() {
+  if (!navigator.xr) {
+    status.textContent = 'WebXR is not available in this browser';
+    return;
+  }
+  const supported = await navigator.xr.isSessionSupported('immersive-ar');
+  if (!supported) {
+    status.textContent = 'immersive-ar sessions are not supported';
+    return;
+  }
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', {
+      optionalFeatures: [
+        'local-floor', 'hit-test', 'anchors', 'plane-detection', 'mesh-detection',
+        'depth-sensing', 'light-estimation', 'handedness', 'hand-tracking'
+      ]
+    });
+    renderer.xr.setReferenceSpaceType('local-floor');
+    scene.background = null;
+    renderer.setClearColor(0x000000, 0);
+    await renderer.xr.setSession(session);
+    overlay.classList.add('hidden');
+    session.addEventListener('end', () => {
+      session = null;
+      grab = null;
+      scene.background = BG_COLOR;
+      renderer.setClearColor(BG_COLOR, 1);
+      overlay.classList.remove('hidden');
+      status.textContent = 'session ended — tap Enter VR/AR to go back in';
+    });
+  } catch (err) {
+    status.textContent = 'could not start AR session: ' + err.message;
+  }
+}
+
+const enterArBtn = document.getElementById('enter-ar');
+enterArBtn.addEventListener('click', startAR);
 
 makeWindowDraggable(document.getElementById('app-window'), document.getElementById('app-window-titlebar'));
 

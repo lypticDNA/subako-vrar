@@ -1,7 +1,7 @@
 {
   "version": "0.4.0",
   "bundleUrl": "https://github.com/lypticDNA/subako-vrar/releases/download/v0.4.0/web-bundle.zip",
-  "apkVersionCode": 6,
+  "apkVersionCode": 7,
   "apkUrl": "https://raw.githubusercontent.com/lypticDNA/subako-vrar/main/app-debug.apk",
   "apps": [
     {
@@ -35,6 +35,14 @@
       "version": "0.1.0",
       "description": "WebXR hand-tracking test: live hand skeletons, pinch/gesture readout, pinch-drag the gold orb.",
       "entry": "micro-apps/hand-tracking/index.js"
+    },
+    {
+      "id": "ar-scan",
+      "name": "AR Scan",
+      "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M24 6 42 16v16L24 42 6 32V16z' fill='none' stroke='#9fe8a9' stroke-width='3' stroke-linejoin='round'/><path d='M6 16l18 10 18-10M24 26v16' fill='none' stroke='#6f9fff' stroke-width='3' stroke-linejoin='round'/></svg>",
+      "version": "0.1.0",
+      "description": "Passthrough AR test: scans the room (planes, meshes, depth point cloud), trigger places an anchored platform, spawn orbs that bounce on it.",
+      "entry": "micro-apps/ar-scan/index.js"
     }
   ]
 }

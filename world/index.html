@@ -13,9 +13,9 @@
     #overlay.hidden { display: none; }
     h1 { font-size: 28px; margin: 0; letter-spacing: 2px; font-weight: 600; }
     #status { margin: 0; color: #8fa0d0; font-size: 14px; }
-    #enter-vr { padding: 12px 28px; font-size: 16px; border: 1px solid #3a4a6b;
+    #enter-vr, #enter-ar { padding: 12px 28px; font-size: 16px; border: 1px solid #3a4a6b;
       border-radius: 8px; background: #1a2340; color: #e6ecff; cursor: pointer; }
-    #enter-vr:hover { background: #24315a; }
+    #enter-vr:hover, #enter-ar:hover { background: #24315a; }
     #app-window { position: fixed; left: 20px; top: 20px; width: 272px;
       background: rgba(13, 17, 32, 0.96); border: 1px solid #3a4a6b; border-radius: 10px;
       box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55); z-index: 20; user-select: none; }
@@ -47,6 +47,7 @@
     <h1>Subako Reality</h1>
     <p id="status">blank world — ready</p>
     <button id="enter-vr">Enter VR</button>
+    <button id="enter-ar">Enter AR</button>
     <div id="app-window">
       <div id="app-window-titlebar">
         <span class="title">Apps</span>
@@ -57,7 +58,9 @@
     <p class="hint">On the PICO 4 Ultra: open this page in the PICO Browser, then tap Enter VR.
       Left stick moves, right stick snap-turns. Point at a micro-app panel and pull the
       trigger to start or stop it. Running apps are highlighted green.
-      Grip either controller to show/hide the menu.</p>
+      Grip either controller to show/hide the menu. Enter AR for passthrough:
+      detected planes, meshes and a depth point cloud render in-world, and the
+      trigger places an anchored platform on a real surface.</p>
   </div>
   <script type="module" src="./main.js"></script>
 </body>
